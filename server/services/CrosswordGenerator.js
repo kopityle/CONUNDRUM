@@ -1,9 +1,9 @@
 const clg = require('crossword-layout-generator');
 const {
-    callOpenRouter,
     DEFAULT_MODELS,
     REQUEST_TIMEOUT_MS
 } = require('../utils/openRouterClient');
+const { createOpenRouterOnlyClient } = require('../utils/aiClient');
 const { wordsJsonSchema, validateWords } = require('../utils/schemas');
 
 function shuffle(items) {
@@ -16,8 +16,9 @@ function shuffle(items) {
 }
 
 /**
- * Генератор кроссвордов: слова и подсказки приходят из OpenRouter,
- * сетка строится через crossword-layout-generator.
+ * Генератор кроссвордов: слова и подсказки приходят из AI-провайдера
+ * (ProxyAPI/DeepSeek с фоллбэком на OpenRouter), сетка строится через
+ * crossword-layout-generator.
  */
 class CrosswordGenerator {
     constructor(apiKey, apiUrl, options = {}) {
@@ -26,6 +27,13 @@ class CrosswordGenerator {
         this.models = options.models ?? DEFAULT_MODELS;
         this.timeout = options.timeout ?? REQUEST_TIMEOUT_MS;
         this.fetchImpl = options.fetchImpl ?? globalThis.fetch;
+        // В production сюда передаётся aiClient с цепочкой DeepSeek → OpenRouter.
+        // Без него сохраняется прежнее поведение: только OpenRouter.
+        this.aiClient = options.aiClient || createOpenRouterOnlyClient(apiKey, apiUrl, {
+            models: this.models,
+            timeout: this.timeout,
+            fetchImpl: this.fetchImpl
+        });
     }
 
     async generateCrossword(text, inputType, totalWords, difficulty = 'normal') {
@@ -47,21 +55,18 @@ The clue must be in the same language as the input text and must NOT contain the
 Return only a JSON array of objects with "word" and "clue" fields.`;
         }
 
-        const { items: wordsData, data: responseData } = await callOpenRouter({
-            apiKey: this.openrouterApiKey,
-            apiUrl: this.openrouterApiUrl,
+        const { items: wordsData, data: responseData } = await this.aiClient.generateJson({
             prompt,
-            models: this.models,
             jsonSchema: wordsJsonSchema,
             schemaName: 'crossword_words',
+            responseKey: 'words',
             validateItems: validateWords,
-            temperature: 0.5,
-            timeout: this.timeout,
-            fetchImpl: this.fetchImpl
+            temperature: 0.2,
+            timeout: this.timeout
         });
 
         // Zod: word без цифр/спецсимволов, непустая clue, clue не содержит само слово.
-        // callOpenRouter уже вызвал validateWords и перешёл к следующей модели при мусоре.
+        // AiClient уже вызвал validateWords и перешёл к следующему провайдеру при мусоре.
         if (wordsData.length === 0) {
             throw new Error('Нейросеть не вернула валидных слов или все они были отфильтрованы.');
         }

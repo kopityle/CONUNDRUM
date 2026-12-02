@@ -1,5 +1,4 @@
 const CrosswordGenerator = require('./CrosswordGenerator');
-const { callOpenRouter } = require('../utils/openRouterClient');
 const { rebusesJsonSchema, validateRebuses } = require('../utils/schemas');
 
 const ICON_FALLBACK_URL = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='150'%3E%3Crect width='100%25' height='100%25' fill='%23f0f0f0'/%3E%3C/svg%3E";
@@ -37,21 +36,18 @@ class RebusGenerator extends CrosswordGenerator {
     async generateRebus(text, inputType, totalWords, difficulty = 'normal') {
         const prompt = this.createRebusPrompt(text, inputType, totalWords);
 
-        const { items: rebusData, data: responseData } = await callOpenRouter({
-            apiKey: this.openrouterApiKey,
-            apiUrl: this.openrouterApiUrl,
+        const { items: rebusData, data: responseData } = await this.aiClient.generateJson({
             prompt,
-            models: this.models,
             jsonSchema: rebusesJsonSchema,
             schemaName: 'rebuses',
+            responseKey: 'rebuses',
             validateItems: validateRebuses,
-            temperature: 0.7,
-            timeout: this.timeout,
-            fetchImpl: this.fetchImpl
+            temperature: 0.2,
+            timeout: this.timeout
         });
 
         // Валидация структуры частей ребуса через Zod + нормализация полей по умолчанию
-        // уже выполнена в callOpenRouter; при мусоре он пробует следующую модель.
+        // уже выполнена в AiClient; при мусоре он переходит к следующему провайдеру.
         if (rebusData.length === 0) {
             throw new Error('Нейросеть не смогла придумать валидные ребусы.');
         }

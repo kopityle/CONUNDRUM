@@ -98,10 +98,24 @@ TURSO_AUTH_TOKEN=<turso-token>
 LTI_KEY=<lti-consumer-key>
 LTI_SECRET=<lti-consumer-secret>
 
-# AI / генерация
-OPENROUTER_API_KEY=<openrouter-key>
-OPENROUTER_API_URL=<openrouter-api-url>
+# AI / генерация: PRIMARY (ProxyAPI) → FALLBACK (OpenRouter)
+PRIMARY_API_URL=https://api.proxyapi.ru/v1/chat/completions
+PRIMARY_API_KEY=<proxyapi-key>
+PRIMARY_MODEL=deepseek/deepseek-v4-flash
+FALLBACK_API_URL=https://openrouter.ai/api/v1/chat/completions
+FALLBACK_API_KEY=<openrouter-key>
+FALLBACK_MODEL=google/gemma-3-27b-it:free
+# PRIMARY_API_URL можно заменить на https://api.deepseek.com/chat/completions
+# или другой OpenAI-совместимый прокси без правок кода.
+# Если PRIMARY_API_KEY не задан, используется только FALLBACK.
+# Порядок можно поменять: AI_PRIMARY_PROVIDER=fallback
 # Иконки для ребусов ищутся через Iconify, API-ключ не требуется
+```
+
+Проверка первичного провайдера одним запросом (ключ не выводится в лог):
+
+```bash
+node server/scripts/check-ai-provider.js
 ```
 
 ## Запуск через Docker Compose (рекомендуется)

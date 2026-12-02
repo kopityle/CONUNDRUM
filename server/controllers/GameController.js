@@ -4,13 +4,18 @@ const RebusGenerator = require('../services/RebusGenerator');
 const FileManager = require('../services/FileManager');
 const CircuitBreaker = require('../utils/CircuitBreaker');
 const RateLimiter = require('../utils/RateLimiter');
+const { createAiClientFromEnv } = require('../utils/aiClient');
 
 const breaker = new CircuitBreaker();
 // Лимит на IP, а не глобальный: один клиент не блокирует остальных
 const limiter = new RateLimiter(20, 60000);
-const crosswordGenerator = new CrosswordGenerator(process.env.OPENROUTER_API_KEY, process.env.OPENROUTER_API_URL);
-const wordSoupGenerator = new WordSoupGenerator(process.env.OPENROUTER_API_KEY, process.env.OPENROUTER_API_URL);
-const rebusGenerator = new RebusGenerator(process.env.OPENROUTER_API_KEY, process.env.OPENROUTER_API_URL);
+// PRIMARY (ProxyAPI) → FALLBACK (OpenRouter). Если ключ первичного провайдера
+// не задан, цепочка автоматически состоит только из OpenRouter.
+const aiClient = createAiClientFromEnv();
+const generatorOptions = { aiClient };
+const crosswordGenerator = new CrosswordGenerator(undefined, undefined, generatorOptions);
+const wordSoupGenerator = new WordSoupGenerator(undefined, undefined, generatorOptions);
+const rebusGenerator = new RebusGenerator(undefined, undefined, generatorOptions);
 const fileManager = new FileManager();
 
 function userError(message) {

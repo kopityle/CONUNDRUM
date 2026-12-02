@@ -4,8 +4,8 @@ const CrosswordGenerator = require('./CrosswordGenerator');
  * Генератор супа из слов на основе логики кроссворда
  */
 class WordSoupGenerator extends CrosswordGenerator {
-    constructor(apiKey, apiUrl) {
-        super(apiKey, apiUrl);
+    constructor(apiKey, apiUrl, options = {}) {
+        super(apiKey, apiUrl, options);
         this.orientations = ['horizontal', 'vertical', 'diagonal'];
     }
 
