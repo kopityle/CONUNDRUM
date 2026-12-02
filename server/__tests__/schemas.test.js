@@ -68,21 +68,23 @@ describe('Zod-схемы ответов LLM', () => {
     });
 
     describe('части ребуса', () => {
-        test('требует английский iconQuery и неотрицательные сдвиги для image-части', () => {
-            const withoutQuery = {
+        test('требует emoji и неотрицательные сдвиги для image-части', () => {
+            const withoutEmoji = {
                 type: 'image', description: 'волна', subtract_start: 0, subtract_end: 0
             };
-            // сама схема требует iconQuery...
-            expect(imagePartSchema.safeParse(withoutQuery).success).toBe(false);
-            expect(imagePartSchema.safeParse({ ...withoutQuery, subtract_start: -1, iconQuery: 'wave' }).success)
+            // сама схема требует emoji...
+            expect(imagePartSchema.safeParse(withoutEmoji).success).toBe(false);
+            expect(imagePartSchema.safeParse({ ...withoutEmoji, subtract_start: -1, emoji: '🌊' }).success)
                 .toBe(false);
-            // русское слово больше не подходит для Iconify
-            expect(imagePartSchema.safeParse({ ...withoutQuery, iconQuery: 'волна' }).success).toBe(false);
+            // русское слово вместо эмодзи не подходит
+            expect(imagePartSchema.safeParse({ ...withoutEmoji, emoji: 'волна' }).success).toBe(false);
+            // одиночная цифра — тоже не картинка
+            expect(imagePartSchema.safeParse({ ...withoutEmoji, emoji: '1' }).success).toBe(false);
 
-            const withQuery = { ...withoutQuery, iconQuery: 'wave' };
-            const result = validateRebuses([{ word: 'ПОДВАЛ', parts: [withQuery] }]);
+            const withEmoji = { ...withoutEmoji, emoji: '🌊' };
+            const result = validateRebuses([{ word: 'ПОДВАЛ', parts: [withEmoji] }]);
             expect(result).toHaveLength(1);
-            expect(result[0].parts[0].iconQuery).toBe('wave');
+            expect(result[0].parts[0].emoji).toBe('🌊');
         });
 
         test('нормализует отсутствующие поля и строковые числа', () => {
@@ -91,7 +93,7 @@ describe('Zod-схемы ответов LLM', () => {
                 parts: [{
                     type: 'image',
                     description: 'дудочка',
-                    iconQuery: 'flute',
+                    emoji: '🪈',
                     subtract_start: '1',
                     subtract_end: undefined
                 }]
@@ -100,17 +102,36 @@ describe('Zod-схемы ответов LLM', () => {
             expect(result[0].parts[0]).toEqual({
                 type: 'image',
                 description: 'дудочка',
-                iconQuery: 'flute',
+                emoji: '🪈',
                 subtract_start: 1,
                 subtract_end: 0
             });
         });
 
+        test('оставляет только первую графему эмодзи', () => {
+            const result = validateRebuses([{
+                word: 'КОТ',
+                parts: [{ ...imagePartForTest(), emoji: '🐱 кот' }]
+            }]);
+
+            expect(result[0].parts[0].emoji).toBe('🐱');
+        });
+
         test('JSON Schema ребуса описывает массив без regex', () => {
             expect(rebusesJsonSchema.type).toBe('array');
-            expect(JSON.stringify(rebusesJsonSchema)).toContain('iconQuery');
+            expect(JSON.stringify(rebusesJsonSchema)).toContain('emoji');
+            expect(JSON.stringify(rebusesJsonSchema)).not.toContain('iconQuery');
             expect(JSON.stringify(rebusesJsonSchema)).not.toContain('pattern');
             expect(JSON.stringify(rebusesJsonSchema)).not.toContain('minLength');
         });
     });
 });
+
+function imagePartForTest() {
+    return {
+        type: 'image',
+        description: 'кот',
+        subtract_start: 0,
+        subtract_end: 0
+    };
+}

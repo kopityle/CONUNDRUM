@@ -1,10 +1,9 @@
 const { z } = require('zod');
+const { firstGrapheme, isEmoji } = require('./emoji');
 
 // Локальные Zod-проверки остаются строгими (regex/refine), но в OpenRouter
 // отправляются отдельные JSON Schema только с типами и обязательными полями.
 const lettersOnly = /^[\p{L}\s]+$/u;
-// iconQuery уходит в Iconify: только английские lowercase-слова через дефис.
-const shortNoun = /^[a-z][a-z0-9-]{0,39}$/;
 
 const baseWordSchema = z.object({
     word: z.string().trim().min(1).regex(lettersOnly, 'word должен содержать только буквы и пробелы'),
@@ -27,7 +26,7 @@ const textPartSchema = z.object({
 const imagePartSchema = z.object({
     type: z.literal('image'),
     description: z.string().trim().min(1),
-    iconQuery: z.string().trim().regex(shortNoun, 'iconQuery должен быть одним английским словом в нижнем регистре'),
+    emoji: z.string().trim().min(1).refine(isEmoji, 'emoji должен содержать эмодзи'),
     subtract_start: z.number().int().min(0),
     subtract_end: z.number().int().min(0)
 });
@@ -72,11 +71,11 @@ const rebusImagePartJsonSchema = {
     properties: {
         type: { type: 'string', enum: ['image'] },
         description: { type: 'string' },
-        iconQuery: { type: 'string' },
+        emoji: { type: 'string' },
         subtract_start: { type: 'integer' },
         subtract_end: { type: 'integer' }
     },
-    required: ['type', 'description', 'iconQuery', 'subtract_start', 'subtract_end'],
+    required: ['type', 'description', 'emoji', 'subtract_start', 'subtract_end'],
     additionalProperties: false
 };
 
@@ -147,13 +146,13 @@ function validateRebuses(raw) {
                     const description = typeof normalizedPart.description === 'string'
                         ? normalizedPart.description.trim()
                         : '';
-                    const rawIconQuery = typeof normalizedPart.iconQuery === 'string'
-                        ? normalizedPart.iconQuery.trim()
+                    const rawEmoji = typeof normalizedPart.emoji === 'string'
+                        ? normalizedPart.emoji.trim()
                         : '';
                     return {
                         type: 'image',
                         description,
-                        iconQuery: rawIconQuery || description.split(/\s+/)[0] || '',
+                        emoji: firstGrapheme(rawEmoji),
                         subtract_start: toNonNegativeInt(normalizedPart.subtract_start),
                         subtract_end: toNonNegativeInt(normalizedPart.subtract_end)
                     };
