@@ -3,14 +3,14 @@ const { parseAiJsonArray } = require('./aiResponse');
 const REQUEST_TIMEOUT_MS = 35_000;
 
 // Актуальные бесплатные модели. Проверяются через scripts/openrouter-free-models.ps1.
-// Сначала два проверенных фаворита, затем роутер, затем остальные.
+// Сначала проверенный фаворит, затем роутер free-моделей, затем остальные.
 const DEFAULT_MODELS = [
-    'inclusionai/ling-3.2-flash:free',
-    'baidu/ernie-5.5-flash-preview:free',
+    'google/gemma-4-31b-it:free',
     'openrouter/free',
+    'baidu/ernie-5.5-flash-preview:free',
     'nvidia/nemotron-3.5-lightning:free',
     'nvidia/nemotron-3-ultra-550b-a55b:free',
-    'google/gemma-4-31b-it:free',
+    'google/gemma-4-26b-a4b-it:free',
     'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free'
 ];
 

@@ -104,7 +104,7 @@ PRIMARY_API_KEY=<proxyapi-key>
 PRIMARY_MODEL=deepseek/deepseek-v4-flash
 FALLBACK_API_URL=https://openrouter.ai/api/v1/chat/completions
 FALLBACK_API_KEY=<openrouter-key>
-FALLBACK_MODEL=google/gemma-3-27b-it:free
+FALLBACK_MODEL=google/gemma-4-31b-it:free
 # PRIMARY_API_URL можно заменить на https://api.deepseek.com/chat/completions
 # или другой OpenAI-совместимый прокси без правок кода.
 # Если PRIMARY_API_KEY не задан, используется только FALLBACK.

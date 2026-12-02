@@ -249,10 +249,12 @@ describe('callOpenRouter', () => {
 
     test('использует актуальные бесплатные модели по умолчанию', () => {
         expect(DEFAULT_MODELS).toEqual(expect.arrayContaining([
-            'inclusionai/ling-3.2-flash:free',
+            'google/gemma-4-31b-it:free',
             'baidu/ernie-5.5-flash-preview:free',
             'openrouter/free'
         ]));
+        expect(DEFAULT_MODELS).not.toContain('inclusionai/ling-3.2-flash:free');
+        expect(DEFAULT_MODELS).not.toContain('google/gemma-3-27b-it:free');
         expect(DEFAULT_MODELS).not.toContain('qwen/qwen3-235b-a22b:free');
         expect(DEFAULT_MODELS).not.toContain('deepseek/deepseek-r1-0528:free');
     });

@@ -235,6 +235,36 @@ describe('aiClient', () => {
         expect(client.providers.map((provider) => provider.name)).toEqual(['fallback']);
     });
 
+    test('устаревшая FALLBACK_MODEL не отменяет пул моделей по умолчанию', async () => {
+        const originalFetch = globalThis.fetch;
+        globalThis.fetch = fetchMock;
+
+        try {
+            const client = createAiClientFromEnv({
+                FALLBACK_API_KEY: 'f-key',
+                FALLBACK_API_URL: 'https://openrouter.test/api',
+                FALLBACK_MODEL: 'dead/model:free'
+            });
+
+            fetchMock
+                .mockResolvedValueOnce(errorResponse(404, 'dead/model:free model not found'))
+                .mockResolvedValueOnce(okResponse(JSON.stringify(words)));
+
+            const result = await client.generateJson({
+                prompt: 'Придумай слова',
+                responseKey: 'words',
+                jsonSchema: { type: 'array' }
+            });
+
+            expect(result.provider).toBe('fallback');
+            expect(fetchMock).toHaveBeenCalledTimes(2);
+            expect(requestBody(fetchMock, 0).model).toBe('dead/model:free');
+            expect(requestBody(fetchMock, 1).model).toBe('google/gemma-4-31b-it:free');
+        } finally {
+            globalThis.fetch = originalFetch;
+        }
+    });
+
     test('redactSecrets не пропускает ключи и Bearer-токены в текст ошибки', () => {
         const text = redactSecrets('Authorization: Bearer sk-secret123456789 and Bearer other-token');
 

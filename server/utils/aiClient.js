@@ -8,7 +8,7 @@ const { parseAiJsonArray } = require('./aiResponse');
 const PRIMARY_DEFAULT_URL = 'https://api.proxyapi.ru/v1/chat/completions';
 const PRIMARY_DEFAULT_MODEL = 'deepseek/deepseek-v4-flash';
 const FALLBACK_DEFAULT_URL = 'https://openrouter.ai/api/v1/chat/completions';
-const FALLBACK_DEFAULT_MODEL = 'google/gemma-3-27b-it:free';
+const FALLBACK_DEFAULT_MODEL = 'google/gemma-4-31b-it:free';
 const AI_TIMEOUT_MS = 30_000;
 
 // Никогда не выводим ключ целиком, даже если провайдер вернул его в тексте ошибки.
@@ -223,11 +223,13 @@ function createAiClientFromEnv(env = process.env) {
 
     const fallbackKey = firstNonEmpty(env.FALLBACK_API_KEY, env.OPENROUTER_API_KEY);
     const fallbackModel = firstNonEmpty(env.FALLBACK_MODEL);
-    const fallbackModels = fallbackModel
-        ? [fallbackModel]
-        : (env.OPENROUTER_MODELS
-            ? resolveModels(env.OPENROUTER_MODELS)
-            : [FALLBACK_DEFAULT_MODEL, ...DEFAULT_MODELS.filter((model) => model !== FALLBACK_DEFAULT_MODEL)]);
+    // Явно заданная модель идёт первой, но за ней всё равно остаётся пул
+    // DEFAULT_MODELS: если free-модель устарела, цепочка не обрывается.
+    const fallbackModels = [...new Set([
+        ...(fallbackModel ? [fallbackModel] : []),
+        ...(env.OPENROUTER_MODELS ? resolveModels(env.OPENROUTER_MODELS) : []),
+        ...DEFAULT_MODELS
+    ])];
     const fallback = fallbackKey
         ? createOpenRouterProvider({
             apiKey: fallbackKey,
