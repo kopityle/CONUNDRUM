@@ -4,6 +4,7 @@ const {
     createAiClientFromEnv,
     createOpenAiProvider,
     createOpenRouterProvider,
+    resolvePrimaryReasoningEffort,
     redactSecrets
 } = require('../utils/aiClient');
 
@@ -271,5 +272,78 @@ describe('aiClient', () => {
         expect(text).not.toContain('secret123456789');
         expect(text).not.toContain('other-token');
         expect(text).toContain('<redacted>');
+    });
+
+    test('позволяет задать reasoning_effort в теле запроса', async () => {
+        fetchMock.mockResolvedValue(okResponse(JSON.stringify(words)));
+
+        await callOpenAiCompatible({
+            provider: 'primary',
+            apiKey: 'primary-key',
+            apiUrl: 'https://api.proxyapi.ru/v1/chat/completions',
+            model: 'deepseek/deepseek-v4-flash',
+            prompt: 'Придумай слова',
+            responseKey: 'words',
+            reasoningEffort: 'none',
+            fetchImpl: fetchMock
+        });
+
+        expect(requestBody(fetchMock).reasoning_effort).toBe('none');
+    });
+
+    test('без reasoningEffort поле не отправляется', async () => {
+        fetchMock.mockResolvedValue(okResponse(JSON.stringify(words)));
+
+        await callOpenAiCompatible({
+            provider: 'primary',
+            apiKey: 'primary-key',
+            apiUrl: 'https://api.deepseek.com/chat/completions',
+            model: 'deepseek-chat',
+            prompt: 'Придумай слова',
+            responseKey: 'words',
+            fetchImpl: fetchMock
+        });
+
+        expect(requestBody(fetchMock).reasoning_effort).toBeUndefined();
+    });
+
+    test('для ProxyAPI reasoning выключается автоматически', async () => {
+        const originalFetch = globalThis.fetch;
+        globalThis.fetch = fetchMock;
+
+        try {
+            const client = createAiClientFromEnv({
+                PRIMARY_API_KEY: 'primary-key',
+                PRIMARY_API_URL: 'https://api.proxyapi.ru/v1/chat/completions',
+                PRIMARY_MODEL: 'deepseek/deepseek-v4-flash'
+            });
+
+            fetchMock.mockResolvedValue(okResponse(JSON.stringify(words)));
+
+            await client.generateJson({
+                prompt: 'Придумай слова',
+                responseKey: 'words'
+            });
+
+            expect(requestBody(fetchMock).reasoning_effort).toBe('none');
+        } finally {
+            globalThis.fetch = originalFetch;
+        }
+    });
+
+    test('PRIMARY_REASONING_EFFORT переопределяет автоматический выбор', () => {
+        expect(resolvePrimaryReasoningEffort({
+            PRIMARY_API_URL: 'https://api.proxyapi.ru/v1/chat/completions',
+            PRIMARY_REASONING_EFFORT: 'low'
+        })).toBe('low');
+
+        expect(resolvePrimaryReasoningEffort({
+            PRIMARY_API_URL: 'https://api.proxyapi.ru/v1/chat/completions',
+            PRIMARY_REASONING_EFFORT: 'off'
+        })).toBeNull();
+
+        expect(resolvePrimaryReasoningEffort({
+            PRIMARY_API_URL: 'https://api.deepseek.com/chat/completions'
+        })).toBeNull();
     });
 });

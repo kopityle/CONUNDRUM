@@ -49,6 +49,7 @@ async function callOpenAiCompatible({
     responseKey = 'items',
     validateItems = null,
     temperature = 0.2,
+    reasoningEffort = null,
     timeout = AI_TIMEOUT_MS,
     fetchImpl = globalThis.fetch
 }) {
@@ -60,6 +61,16 @@ async function callOpenAiCompatible({
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), timeout);
 
+    const body = {
+        model,
+        messages: [{ role: 'user', content: appendJsonInstruction(prompt, responseKey) }],
+        temperature,
+        response_format: { type: 'json_object' }
+    };
+    // reasoning_effort — стандартное поле OpenAI. Без него deepseek-v4-flash
+    // на ProxyAPI уходит в долгие размышления и таймаутит на пачке ребусов.
+    if (reasoningEffort) body.reasoning_effort = reasoningEffort;
+
     try {
         const response = await fetchImpl(apiUrl, {
             method: 'POST',
@@ -67,12 +78,7 @@ async function callOpenAiCompatible({
                 Authorization: `Bearer ${apiKey}`,
                 'Content-Type': 'application/json'
             },
-            body: JSON.stringify({
-                model,
-                messages: [{ role: 'user', content: appendJsonInstruction(prompt, responseKey) }],
-                temperature,
-                response_format: { type: 'json_object' }
-            }),
+            body: JSON.stringify(body),
             signal: controller.signal
         });
 
@@ -122,6 +128,7 @@ function createOpenAiProvider({
     apiKey,
     apiUrl,
     model,
+    reasoningEffort = null,
     timeout = AI_TIMEOUT_MS,
     fetchImpl = globalThis.fetch
 }) {
@@ -134,6 +141,7 @@ function createOpenAiProvider({
                 apiKey,
                 apiUrl,
                 model,
+                reasoningEffort: options?.reasoningEffort ?? reasoningEffort,
                 timeout: options?.timeout ?? timeout,
                 fetchImpl
             });
@@ -217,7 +225,8 @@ function createAiClientFromEnv(env = process.env) {
             name: 'primary',
             apiKey: primaryKey,
             apiUrl: firstNonEmpty(env.PRIMARY_API_URL, env.DEEPSEEK_API_URL, PRIMARY_DEFAULT_URL),
-            model: firstNonEmpty(env.PRIMARY_MODEL, env.DEEPSEEK_MODEL, PRIMARY_DEFAULT_MODEL)
+            model: firstNonEmpty(env.PRIMARY_MODEL, env.DEEPSEEK_MODEL, PRIMARY_DEFAULT_MODEL),
+            reasoningEffort: resolvePrimaryReasoningEffort(env)
         })
         : null;
 
@@ -265,6 +274,21 @@ function createOpenRouterOnlyClient(apiKey, apiUrl, options = {}) {
     ]);
 }
 
+/**
+ * Reasoning для primary. На ProxyAPI deepseek-v4-flash по умолчанию думает
+ * слишком долго (3 ребуса > 90 с), поэтому там включаем reasoning_effort=none.
+ * PRIMARY_REASONING_EFFORT=off отключает поле, любое другое значение задаёт
+ * свой уровень (low/medium/high).
+ */
+function resolvePrimaryReasoningEffort(env = process.env) {
+    const explicit = String(env.PRIMARY_REASONING_EFFORT || '').trim().toLowerCase();
+    if (explicit === 'off' || explicit === 'default') return null;
+    if (explicit) return explicit;
+
+    const apiUrl = firstNonEmpty(env.PRIMARY_API_URL, env.DEEPSEEK_API_URL);
+    return /proxyapi\.ru/i.test(apiUrl) ? 'none' : null;
+}
+
 module.exports = {
     PRIMARY_DEFAULT_URL,
     PRIMARY_DEFAULT_MODEL,
@@ -277,6 +301,7 @@ module.exports = {
     createAiClient,
     createAiClientFromEnv,
     createOpenRouterOnlyClient,
+    resolvePrimaryReasoningEffort,
     AiClient,
     redactSecrets
 };

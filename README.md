@@ -102,6 +102,10 @@ LTI_SECRET=<lti-consumer-secret>
 PRIMARY_API_URL=https://api.proxyapi.ru/v1/chat/completions
 PRIMARY_API_KEY=<proxyapi-key>
 PRIMARY_MODEL=deepseek/deepseek-v4-flash
+# По умолчанию для ProxyAPI reasoning выключается (reasoning_effort=none):
+# без этого deepseek-v4-flash надолго задумывается над ребусами и ловит таймаут.
+# low/medium/high — включить reasoning, off — не отправлять поле вовсе.
+# PRIMARY_REASONING_EFFORT=none
 FALLBACK_API_URL=https://openrouter.ai/api/v1/chat/completions
 FALLBACK_API_KEY=<openrouter-key>
 FALLBACK_MODEL=google/gemma-4-31b-it:free
