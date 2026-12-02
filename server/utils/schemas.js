@@ -31,10 +31,69 @@ const imagePartSchema = z.object({
     subtract_end: z.number().int().min(0)
 });
 
+function normalizeWord(value) {
+    return String(value || '')
+        .trim()
+        .toLocaleLowerCase('ru')
+        .replace(/ё/g, 'е')
+        .replace(/[^\p{L}]/gu, '');
+}
+
+function assembleRebus(parts) {
+    return parts.map((part) => {
+        if (part.type === 'text') return normalizeWord(part.content);
+        const name = normalizeWord(part.description);
+        const start = Math.max(0, part.subtract_start | 0);
+        const end = Math.max(0, part.subtract_end | 0);
+        const chars = Array.from(name);
+        if (start + end >= chars.length) return '';
+        return chars.slice(start, chars.length - end).join('');
+    }).join('');
+}
+
 const rebusPartSchema = z.discriminatedUnion('type', [textPartSchema, imagePartSchema]);
 const rebusSchema = z.object({
     word: z.string().trim().min(1),
-    parts: z.array(rebusPartSchema).min(1)
+    parts: z.array(rebusPartSchema)
+        .min(2, 'ребус должен содержать минимум 2 части')
+        .refine((parts) => {
+            // Одна картинка, напрямую изображающая загаданное слово — это не ребус.
+            if (parts.length !== 1) return true;
+            const [part] = parts;
+            return !(part.type === 'image');
+        }, 'одна картинка не может быть целым ребусом')
+}).superRefine((rebus, ctx) => {
+    const imageParts = rebus.parts.filter((part) => part.type === 'image');
+    const target = normalizeWord(rebus.word);
+    if (!target) return;
+
+    // Запрещаем "ответ картинкой": image-часть без вычитаний,
+    // чьё описание совпадает с загаданным словом (АРБУЗ -> 🍉).
+    const hasDirectImageAnswer = imageParts.some((part) => {
+        const description = normalizeWord(part.description);
+        return description
+            && description === target
+            && part.subtract_start === 0
+            && part.subtract_end === 0;
+    });
+
+    if (hasDirectImageAnswer) {
+        ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['parts'],
+            message: 'эмодзи не должен напрямую изображать загаданное слово'
+        });
+    }
+
+    // Настоящий ребус: части, прочитанные слева направо, дают целевое слово.
+    const assembled = assembleRebus(rebus.parts);
+    if (assembled && assembled !== target) {
+        ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['parts'],
+            message: `части ребуса не складываются в слово "${rebus.word}"`
+        });
+    }
 });
 const rebusesSchema = z.array(rebusSchema).min(1);
 
@@ -87,6 +146,7 @@ const rebusesJsonSchema = {
             word: { type: 'string' },
             parts: {
                 type: 'array',
+                minItems: 2,
                 items: { anyOf: [rebusTextPartJsonSchema, rebusImagePartJsonSchema] }
             }
         },

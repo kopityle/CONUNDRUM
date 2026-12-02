@@ -82,47 +82,92 @@ describe('Zod-схемы ответов LLM', () => {
             expect(imagePartSchema.safeParse({ ...withoutEmoji, emoji: '1' }).success).toBe(false);
 
             const withEmoji = { ...withoutEmoji, emoji: '🌊' };
-            const result = validateRebuses([{ word: 'ПОДВАЛ', parts: [withEmoji] }]);
+            const result = validateRebuses([{
+                word: 'ПОДВОЛНА',
+                parts: [{ type: 'text', content: 'ПОД' }, withEmoji]
+            }]);
             expect(result).toHaveLength(1);
-            expect(result[0].parts[0].emoji).toBe('🌊');
+            expect(result[0].parts[1].emoji).toBe('🌊');
         });
 
         test('нормализует отсутствующие поля и строковые числа', () => {
             const raw = [{
                 word: 'УДОЧКА',
-                parts: [{
-                    type: 'image',
-                    description: 'дудочка',
-                    emoji: '🪈',
-                    subtract_start: '1',
-                    subtract_end: undefined
-                }]
+                parts: [
+                    { type: 'text', content: 'У' },
+                    {
+                        type: 'image',
+                        description: 'дочка',
+                        emoji: '👧',
+                        subtract_start: '0',
+                        subtract_end: undefined
+                    }
+                ]
             }];
             const result = validateRebuses(raw);
-            expect(result[0].parts[0]).toEqual({
+            expect(result[0].parts[1]).toEqual({
                 type: 'image',
-                description: 'дудочка',
-                emoji: '🪈',
-                subtract_start: 1,
+                description: 'дочка',
+                emoji: '👧',
+                subtract_start: 0,
                 subtract_end: 0
             });
         });
 
         test('оставляет только первую графему эмодзи', () => {
             const result = validateRebuses([{
-                word: 'КОТ',
-                parts: [{ ...imagePartForTest(), emoji: '🐱 кот' }]
+                word: 'КОТЛЕТА',
+                parts: [
+                    { ...imagePartForTest(), emoji: '🐱 кот' },
+                    { type: 'text', content: 'ЛЕТА' }
+                ]
             }]);
 
             expect(result[0].parts[0].emoji).toBe('🐱');
         });
 
-        test('JSON Schema ребуса описывает массив без regex', () => {
+        test('отвергает ребус из одной части', () => {
+            const result = validateRebuses([{
+                word: 'АРБУЗ',
+                parts: [{ type: 'image', description: 'арбуз', emoji: '🍉', subtract_start: 0, subtract_end: 0 }]
+            }]);
+
+            expect(result).toEqual([]);
+            expect(console.warn).toHaveBeenCalled();
+        });
+
+        test('отвергает эмодзи, напрямую изображающий загаданное слово', () => {
+            const result = validateRebuses([{
+                word: 'АРБУЗ',
+                parts: [
+                    { type: 'image', description: 'арбуз', emoji: '🍉', subtract_start: 0, subtract_end: 0 },
+                    { type: 'text', content: 'Ы' }
+                ]
+            }]);
+
+            expect(result).toEqual([]);
+        });
+
+        test('не считает прямым ответом изображение, если буквы отбрасываются', () => {
+            const result = validateRebuses([{
+                word: 'РОЗА',
+                parts: [
+                    { type: 'image', description: 'гроза', emoji: '⛈️', subtract_start: 1, subtract_end: 0 },
+                    { type: 'text', content: '' }
+                ].filter((part) => part.type !== 'text' || part.content)
+            }]);
+
+            // Ребус остаётся валидным по схеме структуры (2+ части после фильтра не нужно тут),
+            // но у нас остаётся 1 часть — он должен быть отброшен именно правилом min(2).
+            expect(result).toEqual([]);
+        });
+
+        test('JSON Schema ребуса требует минимум 2 части и не содержит regex', () => {
             expect(rebusesJsonSchema.type).toBe('array');
+            expect(rebusesJsonSchema.items.properties.parts.minItems).toBe(2);
             expect(JSON.stringify(rebusesJsonSchema)).toContain('emoji');
             expect(JSON.stringify(rebusesJsonSchema)).not.toContain('iconQuery');
             expect(JSON.stringify(rebusesJsonSchema)).not.toContain('pattern');
-            expect(JSON.stringify(rebusesJsonSchema)).not.toContain('minLength');
         });
     });
 });

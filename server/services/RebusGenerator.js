@@ -58,7 +58,7 @@ class RebusGenerator extends CrosswordGenerator {
         return `
 Generate ${totalWords} creative and LOGICALLY CORRECT Rebus puzzles ${context}.
 
-Break each word into parts: "text" (letters) or "image" (a visual object shown as a colorful emoji).
+A rebus is a puzzle where a word is assembled from parts. Each part is either "text" (letters/syllables) or "image" (an emoji representing a noun, optionally with letters removed from start/end). The solver reads parts left-to-right to get the target word.
 
 Return a JSON array using exactly these fields:
 [
@@ -68,7 +68,7 @@ Return a JSON array using exactly these fields:
             { "type": "text", "content": "LETTERS" },
             {
                 "type": "image",
-                "description": "RUSSIAN description (e.g. кот, дом)",
+                "description": "RUSSIAN noun the emoji depicts (e.g. кот, дом)",
                 "emoji": "ONE emoji depicting it (e.g. 🐱, 🏠, 🌊)",
                 "subtract_start": 0,
                 "subtract_end": 0
@@ -77,24 +77,21 @@ Return a JSON array using exactly these fields:
     }
 ]
 
-EXTREMELY IMPORTANT RULES:
-1. **DO NOT replace letters inside an image word.** Example: for "КОЗА", DO NOT use image "КОСА" and replace 'C' with 'З'. This is FORBIDDEN.
-2. **ONLY use "subtract_start" and "subtract_end" to modify image words.** This is the ONLY allowed modification. Always include both numbers (0 if nothing is removed).
-3. **Double-check your logic and letter count!** The parts MUST assemble into the EXACT target word.
-4. Use only simple, concrete, easy-to-recognize nouns for images.
-5. Image descriptions MUST be in RUSSIAN. The "emoji" field MUST contain exactly ONE emoji character and nothing else: no words, no punctuation, no spaces.
-6. Choose the most obvious, unambiguous emoji for the object. Prefer common emoji that clearly read as the noun without extra context.
-7. Output ONLY a valid JSON array.
+MANDATORY REBUS RULES:
+1. **Minimum 2 parts per rebus.** A single image or a single text is NOT a rebus. Every puzzle MUST combine at least 2 parts (text+image, image+text+image, etc.).
+2. **Never depict the target word directly.** The emoji/image must NOT be the answer itself. FORBIDDEN: word "АРБУЗ" -> 🍉, word "ДОМ" -> 🏠, word "КОТ" -> 🐱 as the whole answer. Each image must represent a DIFFERENT noun whose letters (after optional subtraction) form only part of the target word.
+3. **DO NOT replace letters inside an image word.** Example: for "КОЗА", DO NOT use "КОСА" and swap letters. FORBIDDEN.
+4. **ONLY "subtract_start" and "subtract_end" modify image words.** Remove letters from the beginning or end of the image's Russian name. Always include both numbers (0 if nothing is removed). No letter substitution, no middle removal.
+5. **Assembly check is mandatory.** Read parts left-to-right and concatenate: text content as-is, image as (Russian description minus subtract_start letters from start and subtract_end from end). The result MUST equal the target word EXACTLY.
+6. Use only simple, concrete, common Russian nouns for images (animals, objects, food, nature). Avoid abstract concepts.
+7. Image "description" MUST be in RUSSIAN. "emoji" MUST contain exactly ONE emoji character and nothing else.
+8. Choose obvious, unambiguous emoji that clearly read as the noun.
+9. Output ONLY a valid JSON array.
 
-Example:
-- Target: "ПОДВАЛ"
-- Logic: Text "ПОД" + Image "ВАЛ" (волна).
-- Correct JSON: [{"word":"ПОДВАЛ","parts":[{"type":"text","content":"ПОД"},{"type":"image","description":"волна","emoji":"🌊","subtract_start":0,"subtract_end":0}]}]
-
-Example with subtraction:
-- Target: "УДОЧКА"
-- Logic: Image "ДУДОЧКА" -> remove "Д" from start.
-- Correct JSON: [{"word":"УДОЧКА","parts":[{"type":"image","description":"дудочка","emoji":"🪈","subtract_start":1,"subtract_end":0}]}]
+Correct examples:
+- Target "КОТЛЕТА": image "кот" (🐱, 0,0) + text "ЛЕТА" = КОТ+ЛЕТА. [{"word":"КОТЛЕТА","parts":[{"type":"image","description":"кот","emoji":"🐱","subtract_start":0,"subtract_end":0},{"type":"text","content":"ЛЕТА"}]}]
+- Target "НАВЕС": text "НА" + image "весы" (⚖️, 0,1) = НА+ВЕС. [{"word":"НАВЕС","parts":[{"type":"text","content":"НА"},{"type":"image","description":"весы","emoji":"⚖️","subtract_start":0,"subtract_end":1}]}]
+- Target "ЗАНОС": text "ЗА" + image "нос" (👃, 0,0) = ЗА+НОС. [{"word":"ЗАНОС","parts":[{"type":"text","content":"ЗА"},{"type":"image","description":"нос","emoji":"👃","subtract_start":0,"subtract_end":0}]}]
 `;
     }
 }
